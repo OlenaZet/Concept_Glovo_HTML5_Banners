@@ -35,7 +35,21 @@
       font-size: 16px;
       color: #777777;
       line-height: 1.5;
+      margin-bottom: 24px;
+    }
+
+    .viewing-note {
+      background: #e7e7e7;
+      border-radius: 6px;
+      padding: 16px 20px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #666666;
       margin-bottom: 48px;
+    }
+
+    .viewing-note strong {
+      color: #444444;
     }
 
     .gallery {
@@ -61,6 +75,19 @@
       position: relative;
       max-width: 100%;
       overflow: hidden;
+      background: #e7e7e7;
+    }
+
+    .loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      color: #777777;
+      padding: 12px;
+      text-align: center;
     }
 
     iframe {
@@ -72,9 +99,16 @@
       transform-origin: top left;
     }
 
-    #status {
+    .load-warning {
+      font-size: 12px;
+      line-height: 1.5;
       color: #777777;
+      margin-top: 8px;
+    }
+
+    #status {
       font-size: 14px;
+      color: #777777;
     }
 
     @media (max-width: 768px) {
@@ -88,6 +122,9 @@
 
       .description {
         font-size: 14px;
+      }
+
+      .viewing-note {
         margin-bottom: 32px;
       }
 
@@ -109,7 +146,15 @@
       Created in Google Web Designer
     </p>
 
-    <div id="status">Loading banners...</div>
+    <div class="viewing-note">
+      <strong>Viewing note</strong>
+      <br>
+      If any banners appear blank or incomplete,
+      please temporarily disable your ad blocker
+      for this website and refresh the page.
+    </div>
+
+    <div id="status">Loading gallery...</div>
 
     <div class="gallery" id="gallery"></div>
   </main>
@@ -121,25 +166,131 @@
     const gallery = document.getElementById('gallery');
     const status = document.getElementById('status');
 
+    const knownFormats = [
+      [970, 250],
+      [970, 90],
+      [728, 90],
+      [336, 280],
+      [320, 100],
+      [320, 50],
+      [300, 600],
+      [300, 250],
+      [160, 600]
+    ];
+
+    const existing = new Map();
+
     function resizeBanners() {
       document.querySelectorAll('.banner-frame').forEach(frame => {
         const width = Number(frame.dataset.width);
         const height = Number(frame.dataset.height);
         const available = frame.parentElement.clientWidth;
-
         const scale = Math.min(1, available / width);
 
         frame.style.width = (width * scale) + 'px';
         frame.style.height = (height * scale) + 'px';
 
-        frame.querySelector('iframe').style.transform =
-          'scale(' + scale + ')';
+        const iframe = frame.querySelector('iframe');
+
+        if (iframe) {
+          iframe.style.transform = 'scale(' + scale + ')';
+        }
       });
     }
 
+    function sortBanners() {
+      const items = Array.from(gallery.children);
+
+      items.sort((a, b) =>
+        Number(b.dataset.width) - Number(a.dataset.width) ||
+        Number(b.dataset.height) - Number(a.dataset.height)
+      );
+
+      items.forEach((item, index) => {
+        item.style.order = index;
+      });
+    }
+
+    function loadFrame(frame) {
+      if (frame.dataset.loaded) return;
+
+      frame.dataset.loaded = 'true';
+
+      const iframe = document.createElement('iframe');
+      const loading = frame.querySelector('.loading');
+
+      iframe.width = frame.dataset.width;
+      iframe.height = frame.dataset.height;
+
+      iframe.title =
+        'Glovo ' +
+        frame.dataset.width + 'x' +
+        frame.dataset.height;
+
+      const timer = setTimeout(() => {
+        loading.textContent =
+          'Loading is taking longer than expected...';
+      }, 5000);
+
+      iframe.addEventListener('load', () => {
+        clearTimeout(timer);
+        loading.style.display = 'none';
+
+        try {
+          const doc = iframe.contentDocument;
+
+          const images = Array.from(
+            doc.querySelectorAll('gwd-image img')
+          );
+
+          const incomplete = images.some(img =>
+            img.complete && img.naturalWidth === 0
+          );
+
+          if (incomplete) {
+            const warning = document.createElement('div');
+            warning.className = 'load-warning';
+
+            warning.textContent =
+              'Some graphics could not load. ' +
+              'Please check your ad blocker.';
+
+            frame.parentElement.appendChild(warning);
+          }
+
+        } catch (error) {
+          // The general viewing note remains visible.
+        }
+      });
+
+      iframe.src = './' + frame.dataset.folder + '/index.html';
+
+      frame.appendChild(iframe);
+      resizeBanners();
+    }
+
+    const observer = 'IntersectionObserver' in window
+      ? new IntersectionObserver(entries => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              loadFrame(entry.target);
+              observer.unobserve(entry.target);
+            }
+          });
+        }, {
+          rootMargin: '200px'
+        })
+      : null;
+
     function createBanner(folder, width, height) {
+      if (existing.has(folder)) return;
+
+      existing.set(folder, true);
+
       const banner = document.createElement('div');
       banner.className = 'banner';
+      banner.dataset.width = width;
+      banner.dataset.height = height;
       banner.style.width = width + 'px';
 
       const label = document.createElement('div');
@@ -148,105 +299,94 @@
 
       const frame = document.createElement('div');
       frame.className = 'banner-frame';
+      frame.dataset.folder = folder;
       frame.dataset.width = width;
       frame.dataset.height = height;
 
-      const iframe = document.createElement('iframe');
-      iframe.src = './' + folder + '/index.html';
-      iframe.width = width;
-      iframe.height = height;
-      iframe.title = 'Glovo ' + width + 'x' + height;
+      const loading = document.createElement('div');
+      loading.className = 'loading';
+      loading.textContent = 'Loading preview...';
 
-      frame.appendChild(iframe);
+      frame.appendChild(loading);
       banner.appendChild(label);
       banner.appendChild(frame);
       gallery.appendChild(banner);
+
+      status.style.display = 'none';
+
+      sortBanners();
+      resizeBanners();
+
+      if (observer) {
+        observer.observe(frame);
+      } else {
+        loadFrame(frame);
+      }
     }
 
-    async function loadBanners() {
-      let banners = [];
+    async function checkBanner(width, height) {
+      const folder = 'glovo_' + width + 'x' + height;
 
       try {
-        const response = await fetch(repository, {
-          cache: 'no-cache'
-        });
+        const response = await fetch(
+          './' + folder + '/index.html',
+          { method: 'HEAD' }
+        );
 
-        if (!response.ok) {
-          throw new Error('GitHub API unavailable');
+        if (response.ok) {
+          createBanner(folder, width, height);
         }
+      } catch (error) {
+        // Unavailable formats are skipped.
+      }
+    }
+
+    async function discoverBanners() {
+      try {
+        const response = await fetch(repository);
+
+        if (!response.ok) return;
 
         const files = await response.json();
 
-        banners = files
-          .filter(file =>
-            file.type === 'dir' &&
-            /^glovo_\d+x\d+$/.test(file.name)
-          )
-          .map(file => {
-            const dimensions = file.name.match(
-              /^glovo_(\d+)x(\d+)$/
-            );
+        if (!Array.isArray(files)) return;
 
-            return {
-              folder: file.name,
-              width: Number(dimensions[1]),
-              height: Number(dimensions[2])
-            };
-          })
-          .filter(banner =>
-            banner.width > 0 && banner.height > 0
+        files.forEach(file => {
+          if (file.type !== 'dir') return;
+
+          const match = file.name.match(
+            /^glovo_(\d+)x(\d+)$/
           );
 
-        localStorage.setItem(
-          'glovo-banners',
-          JSON.stringify(banners)
-        );
+          if (match) {
+            const width = Number(match[1]);
+            const height = Number(match[2]);
+
+            if (width > 0 && height > 0) {
+              checkBanner(width, height);
+            }
+          }
+        });
 
       } catch (error) {
-        try {
-          banners = JSON.parse(
-            localStorage.getItem('glovo-banners') || '[]'
-          );
-        } catch (storageError) {
-          banners = [];
-        }
-
-        if (!banners.length) {
-          banners = [
-            { folder: 'glovo_970x250', width: 970, height: 250 },
-            { folder: 'glovo_300x600', width: 300, height: 600 },
-            { folder: 'glovo_160x600', width: 160, height: 600 }
-          ];
-        }
+        // Known formats do not depend on the API.
       }
-
-      banners.sort((a, b) =>
-        b.width - a.width ||
-        b.height - a.height
-      );
-
-      gallery.replaceChildren();
-
-      banners.forEach(banner => {
-        createBanner(
-          banner.folder,
-          banner.width,
-          banner.height
-        );
-      });
-
-      status.style.display = banners.length ? 'none' : 'block';
-
-      if (!banners.length) {
-        status.textContent = 'No banners found.';
-      }
-
-      resizeBanners();
     }
 
     window.addEventListener('resize', resizeBanners);
 
-    loadBanners();
+    Promise.allSettled(
+      knownFormats.map(([width, height]) =>
+        checkBanner(width, height)
+      )
+    ).then(() => {
+      if (!existing.size) {
+        status.textContent =
+          'Gallery is temporarily unavailable. Please refresh.';
+      }
+    });
+
+    discoverBanners();
   </script>
 </body>
 </html>
