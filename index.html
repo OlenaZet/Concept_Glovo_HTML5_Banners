@@ -7,6 +7,10 @@
   <title>Glovo — HTML5 Banner Campaign</title>
 
   <style>
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
       padding: 48px;
@@ -16,8 +20,8 @@
     }
 
     main {
-      width: max-content;
-      min-width: 970px;
+      width: 100%;
+      max-width: 970px;
       margin: 0 auto;
     }
 
@@ -29,6 +33,7 @@
     .description {
       font-size: 16px;
       color: #777777;
+      line-height: 1.5;
       margin-bottom: 48px;
     }
 
@@ -42,9 +47,38 @@
       margin-bottom: 12px;
     }
 
+    .banner-frame {
+      position: relative;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
     iframe {
       display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
       border: none;
+      transform-origin: top left;
+    }
+
+    @media (max-width: 768px) {
+      body {
+        padding: 24px 16px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+
+      .description {
+        font-size: 14px;
+        margin-bottom: 32px;
+      }
+
+      .banner {
+        margin-bottom: 32px;
+      }
     }
   </style>
 </head>
@@ -61,23 +95,60 @@
 
     <div class="banner">
       <div class="label">970 × 250 px</div>
-      <iframe
-        src="./glovo_970x250/index.html"
-        width="970"
-        height="250"
-        title="Glovo 970x250">
-      </iframe>
+
+      <div class="banner-frame"
+           data-width="970"
+           data-height="250">
+
+        <iframe
+          src="./glovo_970x250/index.html"
+          width="970"
+          height="250"
+          title="Glovo 970x250">
+        </iframe>
+
+      </div>
     </div>
 
     <div class="banner">
       <div class="label">300 × 600 px</div>
-      <iframe
-        src="./glovo_300x600/index.html"
-        width="300"
-        height="600"
-        title="Glovo 300x600">
-      </iframe>
+
+      <div class="banner-frame"
+           data-width="300"
+           data-height="600">
+
+        <iframe
+          src="./glovo_300x600/index.html"
+          width="300"
+          height="600"
+          title="Glovo 300x600">
+        </iframe>
+
+      </div>
     </div>
+
   </main>
+
+  <script>
+    function resizeBanners() {
+      document.querySelectorAll('.banner-frame').forEach(frame => {
+        const width = Number(frame.dataset.width);
+        const height = Number(frame.dataset.height);
+        const available = frame.parentElement.clientWidth;
+        const scale = Math.min(1, available / width);
+
+        frame.style.width = (width * scale) + 'px';
+        frame.style.height = (height * scale) + 'px';
+
+        const iframe = frame.querySelector('iframe');
+        iframe.style.transform = 'scale(' + scale + ')';
+      });
+    }
+
+    window.addEventListener('resize', resizeBanners);
+    window.addEventListener('load', resizeBanners);
+
+    resizeBanners();
+  </script>
 </body>
 </html>
