@@ -1,9 +1,13 @@
 
+---
+layout: null
+---
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
   <title>Glovo — HTML5 Banner Campaign</title>
 
   <style>
@@ -37,8 +41,17 @@
       margin-bottom: 48px;
     }
 
+    .gallery {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 40px 24px;
+    }
+
     .banner {
-      margin-bottom: 40px;
+      max-width: 100%;
+      flex-shrink: 0;
+      min-width: 0;
     }
 
     .label {
@@ -76,8 +89,9 @@
         margin-bottom: 32px;
       }
 
-      .banner {
-        margin-bottom: 32px;
+      .gallery {
+        flex-direction: column;
+        gap: 32px;
       }
     }
   </style>
@@ -93,45 +107,78 @@
       Created in Google Web Designer
     </p>
 
-    <div class="banner">
-      <div class="label">970 × 250 px</div>
+    <div class="gallery" id="gallery">
 
-      <div class="banner-frame"
-           data-width="970"
-           data-height="250">
+      {% for file in site.static_files %}
+        {% if file.name == "index.html" %}
 
-        <iframe
-          src="./glovo_970x250/index.html"
-          width="970"
-          height="250"
-          title="Glovo 970x250">
-        </iframe>
+          {% assign parts = file.path | split: "/" %}
+          {% assign folder = parts[1] %}
+          {% assign prefix = folder | slice: 0, 6 %}
 
-      </div>
+          {% if prefix == "glovo_" and parts.size == 3 %}
+
+            {% assign dimensions = folder | remove_first: "glovo_" | split: "x" %}
+
+            {% if dimensions.size == 2 %}
+
+              {% assign w = dimensions[0] | plus: 0 %}
+              {% assign h = dimensions[1] | plus: 0 %}
+
+              {% if w > 0 and h > 0 %}
+
+                <div class="banner"
+                     data-width="{{ w }}"
+                     data-height="{{ h }}"
+                     style="width: {{ w }}px;">
+
+                  <div class="label">
+                    {{ w }} × {{ h }} px
+                  </div>
+
+                  <div class="banner-frame"
+                       data-width="{{ w }}"
+                       data-height="{{ h }}">
+
+                    <iframe
+                      src=".{{ file.path }}"
+                      width="{{ w }}"
+                      height="{{ h }}"
+                      title="Glovo {{ w }}x{{ h }}">
+                    </iframe>
+
+                  </div>
+                </div>
+
+              {% endif %}
+            {% endif %}
+          {% endif %}
+        {% endif %}
+      {% endfor %}
+
     </div>
-
-    <div class="banner">
-      <div class="label">300 × 600 px</div>
-
-      <div class="banner-frame"
-           data-width="300"
-           data-height="600">
-
-        <iframe
-          src="./glovo_300x600/index.html"
-          width="300"
-          height="600"
-          title="Glovo 300x600">
-        </iframe>
-
-      </div>
-    </div>
-
   </main>
 
   <script>
+    const gallery = document.getElementById('gallery');
+
+    const banners = Array.from(gallery.children);
+
+    banners.sort((a, b) => {
+      const widthDifference =
+        Number(b.dataset.width) -
+        Number(a.dataset.width);
+
+      return widthDifference ||
+        Number(b.dataset.height) -
+        Number(a.dataset.height);
+    });
+
+    banners.forEach(banner => gallery.appendChild(banner));
+
     function resizeBanners() {
       document.querySelectorAll('.banner-frame').forEach(frame => {
+
         const width = Number(frame.dataset.width);
         const height = Number(frame.dataset.height);
         const available = frame.parentElement.clientWidth;
@@ -140,8 +187,8 @@
         frame.style.width = (width * scale) + 'px';
         frame.style.height = (height * scale) + 'px';
 
-        const iframe = frame.querySelector('iframe');
-        iframe.style.transform = 'scale(' + scale + ')';
+        frame.querySelector('iframe').style.transform =
+          'scale(' + scale + ')';
       });
     }
 
